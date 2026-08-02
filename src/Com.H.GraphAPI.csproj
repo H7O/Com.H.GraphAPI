@@ -1,0 +1,69 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFrameworks>netstandard2.0;net8.0;net9.0;net10.0</TargetFrameworks>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>Com.H.GraphAPI</AssemblyName>
+    <RootNamespace>Com.H.GraphAPI</RootNamespace>
+    <Version>10.0.0</Version>
+    <Authors>Hussein Al Bayati</Authors>
+    <Description>Simplified way to use Microsoft Graph API in .NET applications.</Description>
+    <Copyright>Hussein Al Bayati</Copyright>
+    <PackageProjectUrl>https://github.com/H7O/Com.H.GraphAPI</PackageProjectUrl>
+    <PackageIcon>128x128.jpg</PackageIcon>
+    <PackageReadmeFile>nuget.md</PackageReadmeFile>
+    <RepositoryUrl>https://github.com/H7O/Com.H.GraphAPI</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageTags>GraphAPI, Azure, Email, Authentication, Rest, MSAL, Microsoft365</PackageTags>
+    <PackageReleaseNotes>Single multi-targeted package (netstandard2.0 / net8.0 / net9.0 / net10.0) replacing the separate 2.0.0.x .NET Standard line. Payloads are now built with Utf8JsonWriter, so subjects, bodies and file names containing quotes, backslashes or newlines are escaped correctly instead of corrupting the request. Adds CancellationToken support, shared HttpClient reuse, MSAL token-cache reuse, and an injectable HttpClient for testing.</PackageReleaseNotes>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageRequireLicenseAcceptance>True</PackageRequireLicenseAcceptance>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+
+    <!-- Deterministic builds for reproducibility -->
+    <Deterministic>true</Deterministic>
+    <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
+
+    <!-- Source Link - enables stepping into source code when debugging -->
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+
+    <!-- Embed debug symbols in the assembly (avoids separate .snupkg) -->
+    <DebugType>embedded</DebugType>
+  </PropertyGroup>
+
+  <!-- Source Link for GitHub -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.SourceLink.GitHub" Version="10.0.301" PrivateAssets="All" />
+  </ItemGroup>
+
+  <!-- MSAL. An explicit range rather than a bare minimum: NuGet already reads a bare
+       "4.87.0" as the floor [4.87.0, ), so it would silently accept a future 5.x with
+       breaking changes. Capping below the next major leaves consumers free to move
+       anywhere within 4.x while shielding them from an untested major bump. -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Identity.Client" Version="[4.87.0,5.0.0)" />
+  </ItemGroup>
+
+  <!-- Polyfill package that brings netstandard2.0 to feature parity with the modern
+       targets (Utf8JsonWriter, Span and friends). The version is kept in lockstep with
+       Com.H and Com.H.Data.Common so consumers referencing more than one of these
+       packages don't hit conflicting transitive versions. -->
+  <ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.0'">
+    <PackageReference Include="System.Text.Json" Version="10.0.10" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\128x128.jpg">
+      <Pack>True</Pack>
+      <PackagePath>\</PackagePath>
+    </None>
+    <None Include="..\nuget.md">
+      <Pack>True</Pack>
+      <PackagePath>\</PackagePath>
+    </None>
+  </ItemGroup>
+
+</Project>

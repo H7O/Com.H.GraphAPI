@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "Read(//c/code/H7O/Com.H/**)",
+      "Read(//c/code/H7O/Com.H.Data.Common/src/**)",
+      "Read(//c/code/H7O/Com.H/src/**)",
+      "PowerShell($ProgressPreference='SilentlyContinue'; $r = Invoke-RestMethod \"https://api.nuget.org/v3-flatcontainer/microsoft.identity.client/index.json\"; $r.versions | Select-Object -Last 12)",
+      "Read(//c/code/H7O/Com.H.Data.Common/Tests/**)",
+      "Read(//c/code/H7O/Com.H.Data.Common/Tests.Net481/**)",
+      "PowerShell($vswhere = \"${env:ProgramFiles\\(x86\\)}\\\\Microsoft Visual Studio\\\\Installer\\\\vswhere.exe\"; if \\(Test-Path $vswhere\\) { & $vswhere -latest -property catalog_productDisplayVersion } else { \"vswhere not found\" })"
+    ]
+  }
+}

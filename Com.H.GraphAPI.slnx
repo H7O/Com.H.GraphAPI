@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/Solution Items/">
+    <File Path="README.md" />
+    <File Path="nuget.md" />
+    <File Path="LICENSE" />
+  </Folder>
+  <Project Path="src/Com.H.GraphAPI.csproj" />
+  <Project Path="tests/Tests.csproj" />
+  <Project Path="tests.net481/Tests.Net481.csproj" />
+</Solution>

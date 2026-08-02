@@ -1,0 +1,55 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Runs the same tests against the netstandard2.0 asset, which is what .NET Framework
+       consumers actually get. Without this, nothing would prove the legacy target works
+       beyond the fact that it compiles. -->
+
+  <PropertyGroup>
+    <TargetFramework>net481</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>Tests</RootNamespace>
+    <AssemblyName>Tests.Net481</AssemblyName>
+    <PlatformTarget>x64</PlatformTarget>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Supplies the net481 reference assemblies. Without it the build depends on the
+         4.8.1 targeting pack being installed alongside Visual Studio, which it often is
+         not (4.8 is), and System.Net.Http fails to resolve. -->
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <PackageReference Include="coverlet.collector" Version="6.0.4" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+    <!-- .NET Framework has no in-box System.Text.Json; the tests parse the captured
+         payload with it, and the library itself pulls the same version transitively. -->
+    <PackageReference Include="System.Text.Json" Version="10.0.10" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <!-- .NET Framework ships System.Net.Http in the GAC but SDK-style projects don't
+       reference it by default, so HttpClient and friends are otherwise unresolvable.
+       Consumers of this package on net4x need the same one line. -->
+  <ItemGroup>
+    <Reference Include="System.Net.Http" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\src\Com.H.GraphAPI.csproj" />
+  </ItemGroup>
+
+  <!-- Share the test sources with the modern project — a single source of truth. -->
+  <ItemGroup>
+    <Compile Include="..\tests\CapturingHandler.cs" Link="CapturingHandler.cs" />
+    <Compile Include="..\tests\MessageTests.cs" Link="MessageTests.cs" />
+    <Compile Include="..\tests\MailExtensionsTests.cs" Link="MailExtensionsTests.cs" />
+    <Compile Include="..\tests\MailAttachmentCollectionTests.cs" Link="MailAttachmentCollectionTests.cs" />
+  </ItemGroup>
+
+</Project>
