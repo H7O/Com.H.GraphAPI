@@ -4,8 +4,8 @@
     <TargetFramework>netstandard2.0</TargetFramework>
     <RootNamespace>Com.H.GraphAPI</RootNamespace>
     <AssemblyName>Com.H.GraphAPI</AssemblyName>
-    <FileVersion></FileVersion>
-    <AssemblyVersion>2.0.0.0</AssemblyVersion>
+    <FileVersion>2.0.0.1</FileVersion>
+    <AssemblyVersion>2.0.0.1</AssemblyVersion>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageRequireLicenseAcceptance>True</PackageRequireLicenseAcceptance>
     <Copyright>Hussein Al Bayati</Copyright>
@@ -13,7 +13,7 @@
     <ApplicationIcon>128x128.ico</ApplicationIcon>
     <PackageIcon>128x128.jpg</PackageIcon>
     <PackageReadmeFile>nuget2.0.md</PackageReadmeFile>
-    <Version>2.0.0.0</Version>
+    <Version>2.0.0.1</Version>
     <PackageReleaseNotes>Small initial release for a Graph API wrapper containing, in its current form, a very small collection of helpful functionalties for Azure authentication and sending emails using Graph Rest API.</PackageReleaseNotes>
     <PackageTags>GraphAPI, Azure, Email, Authentication, Rest, .NET Standard 2.0</PackageTags>
     <Description>Simplified way to use Microsoft Graph API in .NET applications.</Description>
@@ -38,7 +38,7 @@
 
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.Identity.Client" Version="4.54.1" />
+    <PackageReference Include="Microsoft.Identity.Client" Version="4.87.0" />
   </ItemGroup>
 
 
