@@ -33,13 +33,6 @@
     <Using Include="Xunit" />
   </ItemGroup>
 
-  <!-- .NET Framework ships System.Net.Http in the GAC but SDK-style projects don't
-       reference it by default, so HttpClient and friends are otherwise unresolvable.
-       Consumers of this package on net4x need the same one line. -->
-  <ItemGroup>
-    <Reference Include="System.Net.Http" />
-  </ItemGroup>
-
   <ItemGroup>
     <ProjectReference Include="..\src\Com.H.GraphAPI.csproj" />
   </ItemGroup>

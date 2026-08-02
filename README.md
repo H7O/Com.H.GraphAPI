@@ -42,16 +42,7 @@ Install-Package Com.H.GraphAPI
 dotnet add package Com.H.GraphAPI
 ```
 
-### On .NET Framework
-
-`HttpClient` lives in a separate assembly that SDK-style .NET Framework projects don't
-reference by default. Add it once:
-
-```xml
-<ItemGroup>
-  <Reference Include="System.Net.Http" />
-</ItemGroup>
-```
+That's all — there is nothing to add to your project file, on any framework.
 
 ## Quick start
 
@@ -237,17 +228,33 @@ using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
 using var result = await msg.SendAsync(accessToken, cts.Token);
 ```
 
-## Configuring HttpClient
+## Supplying your own HttpClient
 
-All messages share one `HttpClient` unless told otherwise. Replace it process-wide, or per
-message:
+You don't have to do anything here — the library creates one `HttpClient` and reuses it for
+every message, which is what you want in almost every app.
+
+Swap in your own if you need a different timeout, a proxy, or `IHttpClientFactory`:
 
 ```csharp
+// used by every message from now on
 Message.SharedHttpClient = new HttpClient { Timeout = TimeSpan.FromMinutes(2) };
 
-// or, per message / with IHttpClientFactory
+// ...or just by this one message
 msg.HttpClient = httpClientFactory.CreateClient("graph");
 ```
+
+### One thing to know if you're on .NET Framework
+
+If you mention `HttpClient` or `HttpResponseMessage` by name anywhere in your own code,
+add this line to the top of that file:
+
+```csharp
+using System.Net.Http;
+```
+
+.NET 8 and later add that line for you behind the scenes; .NET Framework doesn't. If the
+compiler says it can't find the type `HttpClient`, that's why. And if you let `var` figure
+out the types for you — as the examples above do — you won't need it at all.
 
 ## Other endpoints and clouds
 

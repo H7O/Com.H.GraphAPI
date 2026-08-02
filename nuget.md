@@ -32,14 +32,7 @@ Install-Package Com.H.GraphAPI
 dotnet add package Com.H.GraphAPI
 ```
 
-On .NET Framework, also reference the `System.Net.Http` assembly — SDK-style projects
-don't do it by default:
-
-```xml
-<ItemGroup>
-  <Reference Include="System.Net.Http" />
-</ItemGroup>
-```
+That's all — there is nothing to add to your project file, on any framework.
 
 ## Quick start
 
@@ -120,6 +113,26 @@ catch (GraphApiException ex)      // Com.H.GraphAPI
     Console.WriteLine($"{ex.StatusCode}: {ex.ResponseBody}");
 }
 ```
+
+## Supplying your own HttpClient
+
+You don't have to do anything here — the library creates one `HttpClient` and reuses it for
+every message. Swap in your own if you need a different timeout, a proxy, or
+`IHttpClientFactory`:
+
+```csharp
+// used by every message from now on
+Message.SharedHttpClient = new HttpClient { Timeout = TimeSpan.FromMinutes(2) };
+
+// ...or just by this one message
+msg.HttpClient = httpClientFactory.CreateClient("graph");
+```
+
+**If you're on .NET Framework:** mentioning `HttpClient` or `HttpResponseMessage` by name
+in your own code means adding `using System.Net.Http;` to the top of that file. .NET 8 and
+later add that line for you behind the scenes; .NET Framework doesn't. If the compiler says
+it can't find the type `HttpClient`, that's why — and letting `var` figure out the types
+avoids it entirely.
 
 ## API at a glance
 
