@@ -3,13 +3,30 @@
 Simplified way to use Microsoft Graph API in .NET applications. In its current form it
 supports app-only authentication and sending email.
 
+- **Authentication** — `Com.H.GraphAPI.Identity.GIExtensions`, OAuth 2.0 client credentials
+  (app-only, no signed-in user), wrapping MSAL.
+- **Email** — `Com.H.GraphAPI.Mail.Message`, posting to the Graph `sendMail` endpoint.
+
 ## Supported frameworks
 
-A single package multi-targets `netstandard2.0`, `net8.0`, `net9.0` and `net10.0`, so it
-covers .NET Framework 4.6.1+ (via .NET Standard 2.0) as well as .NET 8 and later.
+A single package multi-targets `netstandard2.0`, `net8.0`, `net9.0` and `net10.0`. That
+covers .NET 8 and later, and — through .NET Standard 2.0 — .NET Framework **4.6.2+**,
+which is the oldest .NET Framework target the MSAL and `System.Text.Json` dependencies
+ship assemblies for. 4.7.2 or later is recommended: that is where .NET Standard 2.0
+support is complete without binding-redirect friction.
 
 > Earlier releases shipped as two lines — `2.0.0.x` for .NET Standard 2.0 and a separate
 > one for modern .NET. From 10.0.0 there is just one package.
+
+## Azure setup
+
+Sending requires an app registration with the **`Mail.Send` application permission**
+(not the delegated one) and admin consent granted. You will need its Application (client)
+ID, a client secret, and the Directory (tenant) ID.
+
+> That permission lets the app send as *any* mailbox in the tenant. Scope it down with an
+> [application access policy](https://learn.microsoft.com/en-us/graph/auth-limit-mailbox-access)
+> if that is broader than you want.
 
 ## Installation
 
@@ -36,9 +53,7 @@ reference by default. Add it once:
 </ItemGroup>
 ```
 
-## Usage
-
-### Sample 1 — authenticate and send
+## Quick start
 
 ```csharp
 using Com.H.GraphAPI.Identity;
@@ -49,7 +64,6 @@ string clientSecret = "Your Client Secret";
 string tenantId = "Your Tenant ID";
 
 var accessToken = await GIExtensions.GetAccessTokenAsync(clientId, clientSecret, tenantId);
-// Synchronous GetAccessToken(...) is also available.
 
 var msg = new Message
 {
@@ -60,78 +74,79 @@ var msg = new Message
 
 msg.To.Add("yourName@yourCompany.com");
 
-// read from a file path
-msg.Attachments.Add(@"c:\temp\email\test1.txt");
-await msg.Attachments.AddAsync(@"c:\temp\email\test2.txt");
-
-// add content directly
-msg.Attachments.AddContent("direct content test", "test3.txt");
-
 using var result = await msg.SendAsync(accessToken);
-// Synchronous Send(...) is also available.
 
 Console.WriteLine(result.IsSuccessStatusCode
     ? "Email sent successfully"
     : "Email failed to send");
 ```
 
-### Sample 2 — re-using an access token
-
-Tokens are valid for about an hour, so acquiring one per email is wasted round trips.
-`GetAccessTokenDelegate` is called during send, letting you hand back a token you're
-already holding.
+Every async method has a synchronous counterpart — `GetAccessToken`, `Send` — if you
+need one:
 
 ```csharp
-var msg = new Message
-{
-    From = "yourName@yourCompany.com",
-    Subject = "Testing MS Graph API",
-    Body = "This is a test email sent via <strong>MS Graph API</strong>"
-};
-
-msg.To.Add("yourName@yourCompany.com");
-
-msg.GetAccessTokenAsyncDelegate = async cancellationToken =>
-{
-    // Return a previously issued token if it is still valid, otherwise issue a new one.
-    var token = await GIExtensions.GetAccessTokenWithExpiryDateAsync(
-        clientId, clientSecret, tenantId, cancellationToken);
-
-    Console.WriteLine($"access token expires on {token.ExpiresOn}");
-    return token.AccessToken;
-};
-
-// read from an IO Stream
-using (var fs = new FileStream(@"c:\temp\email\test4.txt", FileMode.Open, FileAccess.Read))
-{
-    await msg.Attachments.AddAsync(fs, "test4.txt");
-    // the stream can be safely closed here as it is read immediately.
-}
-
-using var result = await msg.SendAsync();
+var accessToken = GIExtensions.GetAccessToken(clientId, clientSecret, tenantId);
+using var result = msg.Send(accessToken);
 ```
 
-`GIExtensions` caches the underlying MSAL application per credential set, so even without
-your own caching, repeated calls are served from MSAL's token cache rather than hitting
-Entra ID every time. Call `GIExtensions.ClearApplicationCache()` after rotating a secret.
+## Recipients
 
-### Error handling
-
-By default `SendAsync` returns Graph's response for you to inspect. Set `ThrowOnFailure`
-to get a `GraphApiException` instead, carrying the status code and Graph's error body —
-which is where Graph explains *why* it refused:
+`To`, `Cc`, `Bcc` and `ReplyTo` are plain lists. At least one of `To`/`Cc`/`Bcc` must hold
+a valid address; `From` is required and identifies the sending mailbox.
 
 ```csharp
-msg.ThrowOnFailure = true;
+msg.From = "sender@yourCompany.com";
+msg.To.Add("first@example.com");
+msg.To.Add("second@example.com");
+msg.Cc.Add("manager@example.com");
+msg.Bcc.Add("archive@example.com");
+msg.ReplyTo.Add("no-reply@yourCompany.com");
+```
 
-try
+Malformed addresses are dropped from the outgoing payload rather than throwing. To check
+one yourself:
+
+```csharp
+if (!address.IsEmail()) { /* Com.H.GraphAPI.Mail.MailExtensions */ }
+```
+
+## Body, importance, sent items
+
+```csharp
+msg.Body = "<h1>Report</h1><p>See attached.</p>";   // HTML by default
+msg.DisableHtmlBody = true;                          // ...or send as plain text
+msg.Importance = MailImportance.High;                // Low | Normal (default) | High
+msg.SaveToSentItems = true;                          // default is false
+```
+
+## Attachments
+
+```csharp
+// from a file path — the recipient sees the file's own name
+msg.Attachments.Add(@"c:\temp\email\report.pdf");
+
+// ...or under a different name
+msg.Attachments.Add(@"c:\temp\email\report.pdf", "Q3 Report.pdf");
+
+// from text, or from raw bytes
+msg.Attachments.AddContent("direct content test", "notes.txt");
+msg.Attachments.AddContent(File.ReadAllBytes(@"c:\temp\logo.png"), "logo.png");
+
+// from a stream — read immediately, so the stream can be closed straight after
+using (var fs = new FileStream(@"c:\temp\data.csv", FileMode.Open, FileAccess.Read))
 {
-    using var result = await msg.SendAsync(accessToken, cancellationToken);
+    msg.Attachments.Add(fs, "data.csv");
 }
-catch (GraphApiException ex)
-{
-    Console.WriteLine($"{ex.StatusCode}: {ex.ResponseBody}");
-}
+
+// async variants avoid blocking a thread on file I/O
+await msg.Attachments.AddAsync(@"c:\temp\email\large.pdf");
+await msg.Attachments.AddAsync(stream, "data.csv", cancellationToken);
+
+// the collection is enumerable, indexable and countable
+foreach (var attachment in msg.Attachments) Console.WriteLine(attachment.FileName);
+Console.WriteLine(msg.Attachments.Count);
+msg.Attachments.Remove("notes.txt");   // by file name or original path, ignoring case
+msg.Attachments.Clear();
 ```
 
 ### Inline images
@@ -140,11 +155,89 @@ catch (GraphApiException ex)
 msg.Body = "Logo: <img src=\"cid:logo\" />";
 msg.Attachments.Add(@"c:\temp\logo.png");
 msg.Attachments[0].IsInline = true;
-msg.Attachments[0].ContentId = "logo";
+msg.Attachments[0].ContentId = "logo";      // matches the cid: in the body
 msg.Attachments[0].ContentType = "image/png";
 ```
 
-### Configuring HttpClient
+### Size
+
+Graph caps a `sendMail` request at 4 MB *including* base64-expanded attachments, which
+inflates content by roughly a third. Oversized messages throw `InvalidOperationException`
+before the network, naming the limit:
+
+```csharp
+Console.WriteLine(msg.Attachments.TotalContentLength);   // raw bytes, pre-base64
+msg.MaxRequestSizeBytes = 0;                             // skip the check, let Graph decide
+```
+
+Anything larger needs Graph's draft + upload-session flow, which this library does not
+implement.
+
+## Access tokens
+
+Tokens last about an hour, so acquiring one per email is wasted round trips. Set a
+delegate and it is called during send — only when no token was passed to `SendAsync`:
+
+```csharp
+msg.GetAccessTokenAsyncDelegate = async cancellationToken =>
+{
+    var token = await GIExtensions.GetAccessTokenWithExpiryDateAsync(
+        clientId, clientSecret, tenantId, cancellationToken);
+
+    Console.WriteLine($"access token expires on {token.ExpiresOn}");
+    return token.AccessToken;
+};
+
+using var result = await msg.SendAsync();   // no token argument
+```
+
+A synchronous `GetAccessTokenDelegate` also exists; the async one wins if both are set.
+
+You often don't need your own cache: `GIExtensions` keeps one MSAL application per
+credential set, so repeated calls are served from MSAL's token cache instead of hitting
+Entra ID each time. After rotating a secret, call `GIExtensions.ClearApplicationCache()`.
+
+`RequestAccessTokenAsync` returns MSAL's full `AuthenticationResult` if you need more than
+the token string.
+
+## Error handling
+
+By default `SendAsync` hands back Graph's response for you to inspect:
+
+```csharp
+using var result = await msg.SendAsync(accessToken);
+if (!result.IsSuccessStatusCode)
+    Console.WriteLine(await result.Content.ReadAsStringAsync());
+```
+
+Set `ThrowOnFailure` to get a `GraphApiException` instead, carrying the status code and
+Graph's error body — which is where Graph explains *why* it refused:
+
+```csharp
+msg.ThrowOnFailure = true;
+
+try
+{
+    using var result = await msg.SendAsync(accessToken, cancellationToken);
+}
+catch (GraphApiException ex)      // Com.H.GraphAPI
+{
+    Console.WriteLine($"{ex.StatusCode}: {ex.ResponseBody}");
+}
+```
+
+Validation failures throw before any network call: `InvalidOperationException` for a
+missing `From`, no valid recipient, or an oversized payload; `FormatException` for a
+malformed `From`; `ArgumentNullException` when no access token could be obtained.
+
+## Cancellation
+
+```csharp
+using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+using var result = await msg.SendAsync(accessToken, cts.Token);
+```
+
+## Configuring HttpClient
 
 All messages share one `HttpClient` unless told otherwise. Replace it process-wide, or per
 message:
@@ -156,12 +249,136 @@ Message.SharedHttpClient = new HttpClient { Timeout = TimeSpan.FromMinutes(2) };
 msg.HttpClient = httpClientFactory.CreateClient("graph");
 ```
 
-### Attachment size
+## Other endpoints and clouds
 
-Graph caps a `sendMail` request at 4 MB *including* base64-expanded attachments, which
-inflates content by roughly a third. Oversized messages fail before the network with a
-message naming the limit. Set `MaxRequestSizeBytes` to `0` to skip the check and let Graph
-decide.
+```csharp
+msg.GraphApiBaseAddress = "https://graph.microsoft.com/beta";   // default is /v1.0
+
+// sovereign clouds and custom scopes
+var token = await GIExtensions.GetAccessTokenAsync(
+    clientId, clientSecret, tenantId,
+    cancellationToken: default,
+    scopes: new[] { "https://graph.microsoft.us/.default" },
+    authorityHost: "https://login.microsoftonline.us");
+```
+
+## API reference
+
+### `Com.H.GraphAPI.Mail.Message`
+
+| Member | Type | Notes |
+| --- | --- | --- |
+| `From` | `string?` | **Required.** Sending mailbox; must be a well-formed address. |
+| `To` / `Cc` / `Bcc` | `List<string>` | At least one must hold a valid address. |
+| `ReplyTo` | `List<string>` | Optional. |
+| `Subject` | `string?` | CR/LF runs are collapsed to a single space. |
+| `Body` | `string?` | HTML unless `DisableHtmlBody` is set. |
+| `DisableHtmlBody` | `bool` | Default `false`. |
+| `Importance` | `MailImportance` | `Low` / `Normal` (default) / `High`. |
+| `SaveToSentItems` | `bool` | Default `false`. |
+| `Attachments` | `MailAttachmentCollection` | |
+| `GetAccessTokenDelegate` | `Func<string>?` | Called during send when no token is passed. |
+| `GetAccessTokenAsyncDelegate` | `Func<CancellationToken, Task<string>>?` | Takes precedence over the above. |
+| `ThrowOnFailure` | `bool` | Default `false`. Throws `GraphApiException` on a non-success response. |
+| `MaxRequestSizeBytes` | `int` | Default 4 MB. `0` disables the pre-flight check. |
+| `GraphApiBaseAddress` | `string` | Default `https://graph.microsoft.com/v1.0`. |
+| `HttpClient` | `HttpClient?` | Per-message override of `SharedHttpClient`. |
+| `SharedHttpClient` | `static HttpClient` | Process-wide client used when the above is null. |
+| `SendAsync(string?, CancellationToken)` | `Task<HttpResponseMessage>` | Both parameters optional. |
+| `Send(string?, CancellationToken)` | `HttpResponseMessage` | Blocking wrapper. |
+| `DefaultGraphApiBaseAddress` | `const string` | |
+| `GraphSendMailRequestSizeLimit` | `const int` | `4 * 1024 * 1024`. |
+
+### `Com.H.GraphAPI.Mail.MailAttachmentCollection` — `IReadOnlyList<MailAttachment>`
+
+| Member | Notes |
+| --- | --- |
+| `Add(string filePath, string? fileName = null)` | Reads the file immediately. |
+| `AddAsync(string filePath, string? fileName = null, CancellationToken = default)` | |
+| `Add(Stream stream, string fileName)` | Reads the stream immediately. |
+| `AddAsync(Stream stream, string fileName, CancellationToken = default)` | |
+| `AddContent(string content, string fileName)` | UTF-8 encoded. |
+| `AddContent(byte[] content, string fileName)` | |
+| `Remove(string fileNameOrFilePath)` | Case-insensitive; no-op when nothing matches. |
+| `Clear()` / `Count` / `this[int]` | |
+| `TotalContentLength` | `long`, raw bytes before base64 expansion. |
+| `List` | `List<MailAttachment>`, the underlying storage. |
+
+### `Com.H.GraphAPI.Mail.MailAttachment`
+
+`FileName` (`string`) · `FilePath` (`string?`) · `Content` (`byte[]`) ·
+`ContentType` (`string?`) · `IsInline` (`bool`) · `ContentId` (`string?`).
+`OData` is obsolete — use `Content`.
+
+### `Com.H.GraphAPI.Identity.GIExtensions`
+
+All methods take `(string clientId, string clientSecret, string tenantId,
+CancellationToken cancellationToken = default, IEnumerable<string>? scopes = null,
+string authorityHost = DefaultAuthorityHost)`.
+
+| Method | Returns |
+| --- | --- |
+| `GetAccessTokenAsync` / `GetAccessToken` | `string` |
+| `GetAccessTokenWithExpiryDateAsync` / `GetAccessTokenWithExpiryDate` | `(string AccessToken, DateTimeOffset ExpiresOn)` |
+| `RequestAccessTokenAsync` / `RequestAccessToken` | MSAL `AuthenticationResult` |
+| `ClearApplicationCache()` | `void` |
+
+Constants: `DefaultScope` (`https://graph.microsoft.com/.default`), `DefaultAuthorityHost`
+(`https://login.microsoftonline.com`).
+
+### `Com.H.GraphAPI.GraphApiException`
+
+`StatusCode` (`HttpStatusCode`) · `ResponseBody` (`string?`) · `RequestUri` (`string?`).
+
+### `Com.H.GraphAPI.Mail.MailExtensions`
+
+`bool IsEmail(this string? email)` — shape check with punycode normalisation of
+internationalised domains. It cannot tell you whether the mailbox exists.
+
+## Behaviour notes
+
+- A `Message` is a builder, not a one-shot. Sending does not modify it, so the same
+  instance can be sent repeatedly.
+- Malformed recipient addresses are dropped from the payload; the message's own lists are
+  left untouched.
+- Newlines in `Subject` are collapsed to spaces — they are invalid in a mail header and a
+  header-injection vector.
+- Streams and files passed to `Attachments` are read at `Add` time, not at send time.
+- Empty recipient collections are omitted from the payload rather than sent as `[]`.
+- The bearer token is set per request, so one `HttpClient` can safely serve concurrent
+  sends with different tokens.
+
+## Generated request payload
+
+For reference, this is what gets `POST`ed to
+`{GraphApiBaseAddress}/users/{From}/sendMail` (the mailbox is percent-encoded):
+
+```json
+{
+  "message": {
+    "subject": "Testing MS Graph API",
+    "body": { "contentType": "html", "content": "<strong>hello</strong>" },
+    "toRecipients": [ { "emailAddress": { "address": "someone@example.com" } } ],
+    "ccRecipients": [ ],
+    "bccRecipients": [ ],
+    "replyTo": [ ],
+    "importance": "high",
+    "attachments": [
+      {
+        "@odata.type": "#microsoft.graph.fileAttachment",
+        "name": "notes.txt",
+        "contentType": "text/plain",
+        "isInline": false,
+        "contentBytes": "aGVsbG8="
+      }
+    ]
+  },
+  "saveToSentItems": false
+}
+```
+
+`ccRecipients`, `bccRecipients`, `replyTo`, `attachments` and `importance` are omitted
+entirely when empty or at their default.
 
 ## What's new in 10.0.0
 

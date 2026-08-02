@@ -3,12 +3,20 @@
 Simplified way to use Microsoft Graph API in .NET applications. In its current form it
 supports app-only authentication and sending email.
 
-Kindly visit the project's github page for documentation
+- **Authentication** — `Com.H.GraphAPI.Identity.GIExtensions`, OAuth 2.0 client credentials
+  (app-only, no signed-in user), wrapping MSAL.
+- **Email** — `Com.H.GraphAPI.Mail.Message`, posting to the Graph `sendMail` endpoint.
+
+Kindly visit the project's github page for full documentation
 [https://github.com/H7O/Com.H.GraphAPI](https://github.com/H7O/Com.H.GraphAPI)
 
-A single package multi-targets `netstandard2.0`, `net8.0`, `net9.0` and `net10.0`, so it
-covers .NET Framework 4.6.1+ (via .NET Standard 2.0) as well as .NET 8 and later. Earlier
-releases shipped as two separate lines; from 10.0.0 there is just one package.
+A single package multi-targets `netstandard2.0`, `net8.0`, `net9.0` and `net10.0`. That
+covers .NET 8 and later, and — through .NET Standard 2.0 — .NET Framework 4.6.2+ (4.7.2 or
+later recommended). Earlier releases shipped as two separate lines; from 10.0.0 there is
+just one package.
+
+Sending requires an app registration with the **`Mail.Send` application permission** and
+admin consent granted.
 
 ## Installation
 
@@ -33,7 +41,7 @@ don't do it by default:
 </ItemGroup>
 ```
 
-## Usage
+## Quick start
 
 ```csharp
 using Com.H.GraphAPI.Identity;
@@ -44,7 +52,6 @@ string clientSecret = "Your Client Secret";
 string tenantId = "Your Tenant ID";
 
 var accessToken = await GIExtensions.GetAccessTokenAsync(clientId, clientSecret, tenantId);
-// Synchronous GetAccessToken(...) is also available.
 
 var msg = new Message
 {
@@ -69,19 +76,77 @@ using (var fs = new FileStream(@"c:\temp\email\test3.txt", FileMode.Open, FileAc
 }
 
 using var result = await msg.SendAsync(accessToken);
-// Synchronous Send(...) is also available.
 
 Console.WriteLine(result.IsSuccessStatusCode
     ? "Email sent successfully"
     : "Email failed to send");
 ```
 
-To re-use an access token across messages, set `GetAccessTokenAsyncDelegate` (or the
-synchronous `GetAccessTokenDelegate`) and return a token you're already holding — it is
-called during send only when no token was passed in.
+Every async method has a synchronous counterpart — `GetAccessToken`, `Send`.
 
-For failure details, set `msg.ThrowOnFailure = true` and catch `GraphApiException`, which
-carries Graph's status code and error body.
+## Re-using an access token
+
+Tokens last about an hour. Set a delegate and it is called during send, but only when no
+token was passed to `SendAsync`:
+
+```csharp
+msg.GetAccessTokenAsyncDelegate = async cancellationToken =>
+{
+    var token = await GIExtensions.GetAccessTokenWithExpiryDateAsync(
+        clientId, clientSecret, tenantId, cancellationToken);
+
+    Console.WriteLine($"access token expires on {token.ExpiresOn}");
+    return token.AccessToken;
+};
+
+using var result = await msg.SendAsync();   // no token argument
+```
+
+`GIExtensions` also keeps one MSAL application per credential set, so repeated calls are
+served from MSAL's token cache rather than hitting Entra ID every time.
+
+## Error handling
+
+```csharp
+msg.ThrowOnFailure = true;   // default is false: SendAsync returns the response instead
+
+try
+{
+    using var result = await msg.SendAsync(accessToken, cancellationToken);
+}
+catch (GraphApiException ex)      // Com.H.GraphAPI
+{
+    // Graph explains *why* it refused in the body, not the status line.
+    Console.WriteLine($"{ex.StatusCode}: {ex.ResponseBody}");
+}
+```
+
+## API at a glance
+
+**`Message`** — `From` (required) · `To` / `Cc` / `Bcc` / `ReplyTo` (`List<string>`) ·
+`Subject` · `Body` · `DisableHtmlBody` · `Importance` (`Low`/`Normal`/`High`) ·
+`SaveToSentItems` · `Attachments` · `GetAccessTokenDelegate` ·
+`GetAccessTokenAsyncDelegate` · `ThrowOnFailure` · `MaxRequestSizeBytes` (default 4 MB,
+`0` disables) · `GraphApiBaseAddress` · `HttpClient` and `static SharedHttpClient` ·
+`SendAsync(accessToken?, cancellationToken?)` · `Send(accessToken?, cancellationToken?)`.
+
+**`Message.Attachments`** (`MailAttachmentCollection`, an `IReadOnlyList<MailAttachment>`) —
+`Add(filePath, fileName?)` · `Add(stream, fileName)` · `AddContent(string|byte[], fileName)` ·
+`AddAsync(...)` variants of each · `Remove(fileNameOrFilePath)` · `Clear()` · `Count` ·
+indexer · `TotalContentLength`. Each `MailAttachment` has `FileName`, `FilePath`,
+`Content` (`byte[]`), `ContentType`, `IsInline` and `ContentId` for `cid:` inline images.
+
+**`GIExtensions`** — `GetAccessTokenAsync` · `GetAccessTokenWithExpiryDateAsync`
+(returns `(AccessToken, ExpiresOn)`) · `RequestAccessTokenAsync` (MSAL
+`AuthenticationResult`) · `ClearApplicationCache()`, each with a synchronous counterpart.
+All take `(clientId, clientSecret, tenantId, cancellationToken = default,
+scopes = null, authorityHost = "https://login.microsoftonline.com")`.
+
+**`MailExtensions`** — `bool IsEmail(this string?)`.
+
+**Notes** — a `Message` is a builder, not a one-shot: sending doesn't modify it, so the
+same instance can be sent repeatedly. Malformed recipients are dropped from the payload.
+Graph caps `sendMail` at 4 MB including base64-expanded attachments.
 
 ## Upgrading from 2.0.0.x
 
