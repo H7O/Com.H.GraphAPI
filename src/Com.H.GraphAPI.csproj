@@ -21,9 +21,9 @@
 11.0.0
 
 Adds a net11.0 build, for .NET 11. The netstandard2.0, net8.0, net9.0 and net10.0 builds stay, so
-nothing changes for a project on an earlier .NET. The major version is 11 because it follows the
-.NET generation, as 10.0.0 did for .NET 10. No API was added, changed or removed since 10.0.0, and
-code that builds against 10.0.0 builds against 11.0.0 as it is.
+nothing changes for a project on an earlier .NET. The package's major version is 11 because it
+follows the .NET generation, as version 10.0.0 did for .NET 10. No API was added, changed or
+removed since version 10.0.0, and code that builds against it builds against 11.0.0 as it is.
 
 * The Microsoft.Identity.Client (MSAL) dependency moves from 4.87.0 to 4.93.0, on every framework.
 * On .NET Standard 2.0 only (which is what .NET Framework uses), the System.Text.Json dependency
@@ -33,9 +33,12 @@ code that builds against 10.0.0 builds against 11.0.0 as it is.
 * The source of every file is now inside the debug symbols, so stepping into the library from a
   debugger works without GitHub being reachable.
 
-Upgrading from 2.0.0.x? 10.0.0 merged the two packages into one, fixed the request payload
-breaking on quotes, backslashes and newlines, and made a handful of breaking changes. Its notes
-and the readme list every change:
+Still on version 2.0.0 of this package? Nothing was dropped: .NET Standard 2.0 and .NET Framework
+4.6.2+ are still supported, by the netstandard2.0 build.
+
+Most of what changed for you came in version 10.0.0 of this package, the release before this one.
+It merged the two packages into one, fixed the request payload breaking on quotes, backslashes and
+newlines, and made a handful of breaking changes. Its notes and the readme list every change:
 https://www.nuget.org/packages/Com.H.GraphAPI/10.0.0#releasenotes-body-tab
     </PackageReleaseNotes>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>

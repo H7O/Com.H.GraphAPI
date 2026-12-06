@@ -77,3 +77,9 @@ Do it on .NET Framework too, where MSAL and this library must agree on one `Syst
 a release, compile every code snippet they show against the packed package, on .NET Framework as
 well as the newest .NET. A claim about which frameworks are supported comes from the `lib/`
 folders of the dependencies' packages, not from the .NET Standard compatibility table.
+
+This package's version numbers look like .NET versions: 10.0.0 reads as .NET 10, and 2.0.0 as
+.NET Standard 2.0. In the release notes and the readmes, write "version 10.0.0" or "version
+10.0.0 of this package" wherever a bare number could be taken for a framework. When the notes
+point a reader on the old 2.0.0 package to an earlier release, say in the same breath that
+.NET Standard 2.0 and .NET Framework are still supported.
