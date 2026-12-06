@@ -166,9 +166,10 @@ public class Message
     /// <returns>Graph's response. Check <see cref="HttpResponseMessage.IsSuccessStatusCode"/>
     /// unless <see cref="ThrowOnFailure"/> is set.</returns>
     /// <exception cref="InvalidOperationException">
-    /// <see cref="From"/> is missing or malformed, no valid recipient was supplied, or the
-    /// payload exceeds <see cref="MaxRequestSizeBytes"/>.
+    /// <see cref="From"/> is missing, no valid recipient was supplied, or the payload
+    /// exceeds <see cref="MaxRequestSizeBytes"/>.
     /// </exception>
+    /// <exception cref="FormatException"><see cref="From"/> is not a well-formed address.</exception>
     /// <exception cref="ArgumentNullException">No access token could be obtained.</exception>
     /// <exception cref="GraphApiException">
     /// Graph rejected the request and <see cref="ThrowOnFailure"/> is set.

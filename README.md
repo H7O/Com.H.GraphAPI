@@ -9,14 +9,15 @@ supports app-only authentication and sending email.
 
 ## Supported frameworks
 
-A single package multi-targets `netstandard2.0`, `net8.0`, `net9.0` and `net10.0`. That
-covers .NET 8 and later, and — through .NET Standard 2.0 — .NET Framework **4.6.2+**,
-which is the oldest .NET Framework target the MSAL and `System.Text.Json` dependencies
-ship assemblies for. 4.7.2 or later is recommended: that is where .NET Standard 2.0
-support is complete without binding-redirect friction.
+A single package multi-targets `netstandard2.0`, `net8.0`, `net9.0`, `net10.0` and
+`net11.0`. That covers .NET 8 and later, and — through .NET Standard 2.0 — .NET Framework
+**4.6.2+**, which is the oldest .NET Framework target the MSAL and `System.Text.Json`
+dependencies ship assemblies for. 4.7.2 or later is recommended: that is where .NET
+Standard 2.0 support is complete without binding-redirect friction.
 
 > Earlier releases shipped as two lines — `2.0.0.x` for .NET Standard 2.0 and a separate
-> one for modern .NET. From 10.0.0 there is just one package.
+> one for modern .NET. From 10.0.0 there is just one package, and its major version
+> follows the .NET generation: 11.0.0 is the release that added the .NET 11 build.
 
 ## Azure setup
 
@@ -386,6 +387,27 @@ For reference, this is what gets `POST`ed to
 
 `ccRecipients`, `bccRecipients`, `replyTo`, `attachments` and `importance` are omitted
 entirely when empty or at their default.
+
+## What's new in 11.0.0
+
+You don't need to change any code to upgrade from 10.0.0. No API was added, changed or
+removed, so a project that builds against 10.0.0 builds against 11.0.0 as it is.
+
+- **A build for .NET 11.** The package now carries a `net11.0` build next to the
+  `netstandard2.0`, `net8.0`, `net9.0` and `net10.0` ones, which all stay. A project on an
+  earlier .NET gets the same build it got before. The major version is 11 because it
+  follows the .NET generation, as 10.0.0 did for .NET 10.
+- **Newer minimum versions of the packages this library depends on.** MSAL
+  (`Microsoft.Identity.Client`) moves from 4.87.0 to 4.93.0 on every framework. On the
+  .NET Standard 2.0 build only — the one .NET Framework uses — `System.Text.Json` moves
+  from 10.0.10 to 11.0.0. NuGet installs both for you, so there is normally nothing to do.
+
+  The one case where you would notice is when your own project file asks for an older
+  version of one of them. The restore then stops with
+  `NU1605: Detected package downgrade`, naming the package. Raise that version in your
+  project file, or remove the line and let this package bring it in.
+- **Stepping into the library from a debugger no longer needs GitHub.** The source of
+  every file now travels inside the package's debug symbols, so it works offline too.
 
 ## What's new in 10.0.0
 

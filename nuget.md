@@ -10,10 +10,10 @@ supports app-only authentication and sending email.
 Kindly visit the project's github page for full documentation
 [https://github.com/H7O/Com.H.GraphAPI](https://github.com/H7O/Com.H.GraphAPI)
 
-A single package multi-targets `netstandard2.0`, `net8.0`, `net9.0` and `net10.0`. That
-covers .NET 8 and later, and — through .NET Standard 2.0 — .NET Framework 4.6.2+ (4.7.2 or
-later recommended). Earlier releases shipped as two separate lines; from 10.0.0 there is
-just one package.
+A single package multi-targets `netstandard2.0`, `net8.0`, `net9.0`, `net10.0` and
+`net11.0`. That covers .NET 8 and later, and — through .NET Standard 2.0 — .NET Framework
+4.6.2+ (4.7.2 or later recommended). Earlier releases shipped as two separate lines; from
+10.0.0 there is just one package, and its major version follows the .NET generation.
 
 Sending requires an app registration with the **`Mail.Send` application permission** and
 admin consent granted.
@@ -160,6 +160,17 @@ scopes = null, authorityHost = "https://login.microsoftonline.com")`.
 **Notes** — a `Message` is a builder, not a one-shot: sending doesn't modify it, so the
 same instance can be sent repeatedly. Malformed recipients are dropped from the payload.
 Graph caps `sendMail` at 4 MB including base64-expanded attachments.
+
+## Upgrading from 10.0.0
+
+You don't need to change any code. 11.0.0 adds a build for .NET 11, and no API was added,
+changed or removed.
+
+It also asks for newer minimum versions of its dependencies: MSAL
+(`Microsoft.Identity.Client`) 4.93.0, and on .NET Framework `System.Text.Json` 11.0.0.
+NuGet installs both for you. If your own project file asks for an older version of one of
+them, the restore stops with `NU1605: Detected package downgrade` — raise that version, or
+remove the line.
 
 ## Upgrading from 2.0.0.x
 

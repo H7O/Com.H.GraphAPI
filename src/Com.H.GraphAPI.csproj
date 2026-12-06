@@ -1,15 +1,15 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFrameworks>netstandard2.0;net8.0;net9.0;net10.0</TargetFrameworks>
+    <TargetFrameworks>netstandard2.0;net8.0;net9.0;net10.0;net11.0</TargetFrameworks>
     <LangVersion>latest</LangVersion>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AssemblyName>Com.H.GraphAPI</AssemblyName>
     <RootNamespace>Com.H.GraphAPI</RootNamespace>
-    <Version>10.0.0</Version>
+    <Version>11.0.0.0</Version>
     <Authors>Hussein Al Bayati</Authors>
-    <Description>Simplified way to use Microsoft Graph API in .NET applications.</Description>
+    <Description>Simplified way to use Microsoft Graph API in .NET applications. In its current form it supports app-only authentication (OAuth 2.0 client credentials, through MSAL) and sending email, with attachments and inline images. Targets .NET 11, 10, 9 and 8, and .NET Standard 2.0, which includes .NET Framework 4.6.2 and later.</Description>
     <Copyright>Hussein Al Bayati</Copyright>
     <PackageProjectUrl>https://github.com/H7O/Com.H.GraphAPI</PackageProjectUrl>
     <PackageIcon>128x128.jpg</PackageIcon>
@@ -17,14 +17,37 @@
     <RepositoryUrl>https://github.com/H7O/Com.H.GraphAPI</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PackageTags>GraphAPI, Azure, Email, Authentication, Rest, MSAL, Microsoft365</PackageTags>
-    <PackageReleaseNotes>Single multi-targeted package (netstandard2.0 / net8.0 / net9.0 / net10.0) replacing the separate 2.0.0.x .NET Standard line. Payloads are now built with Utf8JsonWriter, so subjects, bodies and file names containing quotes, backslashes or newlines are escaped correctly instead of corrupting the request. Adds CancellationToken support, shared HttpClient reuse, MSAL token-cache reuse, and an injectable HttpClient for testing.</PackageReleaseNotes>
+    <PackageReleaseNotes>
+11.0.0
+
+Adds a net11.0 build, for .NET 11. The netstandard2.0, net8.0, net9.0 and net10.0 builds stay, so
+nothing changes for a project on an earlier .NET. The major version is 11 because it follows the
+.NET generation, as 10.0.0 did for .NET 10. No API was added, changed or removed since 10.0.0, and
+code that builds against 10.0.0 builds against 11.0.0 as it is.
+
+* The Microsoft.Identity.Client (MSAL) dependency moves from 4.87.0 to 4.93.0, on every framework.
+* On .NET Standard 2.0 only (which is what .NET Framework uses), the System.Text.Json dependency
+  moves from 10.0.10 to 11.0.0. On .NET 8 and later, MSAL is still the only dependency.
+* A project that itself asks for an older version of either package gets a downgrade error
+  (NU1605) on restore. Raising that version, or removing the line, fixes it.
+* The source of every file is now inside the debug symbols, so stepping into the library from a
+  debugger works without GitHub being reachable.
+
+Upgrading from 2.0.0.x? 10.0.0 merged the two packages into one, fixed the request payload
+breaking on quotes, backslashes and newlines, and made a handful of breaking changes. Its notes
+and the readme list every change:
+https://www.nuget.org/packages/Com.H.GraphAPI/10.0.0#releasenotes-body-tab
+    </PackageReleaseNotes>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageRequireLicenseAcceptance>True</PackageRequireLicenseAcceptance>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
 
-    <!-- Deterministic builds for reproducibility -->
+    <!-- Deterministic builds for reproducibility. ContinuousIntegrationBuild rewrites source
+         paths to "/_/" so the package carries no local folder names. It is on for every Release
+         build, not only on CI, so a pack from Visual Studio's right-click Pack comes out the
+         same as one from the command line or GitHub Actions. -->
     <Deterministic>true</Deterministic>
-    <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
+    <ContinuousIntegrationBuild Condition="'$(CI)' == 'true' or '$(GITHUB_ACTIONS)' == 'true' or '$(Configuration)' == 'Release'">true</ContinuousIntegrationBuild>
 
     <!-- Source Link - enables stepping into source code when debugging -->
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
@@ -32,19 +55,38 @@
 
     <!-- Embed debug symbols in the assembly (avoids separate .snupkg) -->
     <DebugType>embedded</DebugType>
+
+    <!-- Put the source itself in the PDB, not just a Source Link URL pointing at it, so that
+         stepping does not depend on the compiler's source-path rewrite landing (a
+         case-sensitive prefix match that parallel inner builds can silently miss) or on
+         GitHub being reachable. Com.H, Com.H.Data.Common and Com.H.Net.Ssh carry the same
+         line; SOURCELINK-STEPPING.md in the Com.H repository has the full explanation. -->
+    <EmbedAllSources>true</EmbedAllSources>
+
+    <!-- Stop a pack before it builds anything unless it is Release. See RequireReleaseForPack. -->
+    <BeforePack>RequireReleaseForPack;$(BeforePack)</BeforePack>
   </PropertyGroup>
 
-  <!-- Source Link for GitHub -->
+  <!-- Visual Studio's Pack command packs whichever configuration is selected, and a Debug
+       package is unoptimised and compiled with DEBUG defined. -->
+  <Target Name="RequireReleaseForPack" Condition="'$(Configuration)' != 'Release'">
+    <Error Text="Com.H.GraphAPI must be packed from the Release configuration, but this pack is $(Configuration). Switch the configuration to Release, or run: dotnet pack .\src\Com.H.GraphAPI.csproj -c Release" />
+  </Target>
+
+  <!-- Source Link for GitHub. Held on the 10.0.x line while this project still builds net8.0 and
+       net9.0: 11.0.100 depends on System.IO.Hashing 11.0.0, which supports net10.0 and later
+       only and warns on every build of the two older targets. It is a build-time tool
+       (PrivateAssets), so its version never reaches a consumer. -->
   <ItemGroup>
-    <PackageReference Include="Microsoft.SourceLink.GitHub" Version="10.0.301" PrivateAssets="All" />
+    <PackageReference Include="Microsoft.SourceLink.GitHub" Version="10.0.404" PrivateAssets="All" />
   </ItemGroup>
 
   <!-- MSAL. An explicit range rather than a bare minimum: NuGet already reads a bare
-       "4.87.0" as the floor [4.87.0, ), so it would silently accept a future 5.x with
+       "4.93.0" as the floor [4.93.0, ), so it would silently accept a future 5.x with
        breaking changes. Capping below the next major leaves consumers free to move
        anywhere within 4.x while shielding them from an untested major bump. -->
   <ItemGroup>
-    <PackageReference Include="Microsoft.Identity.Client" Version="[4.87.0,5.0.0)" />
+    <PackageReference Include="Microsoft.Identity.Client" Version="[4.93.0,5.0.0)" />
   </ItemGroup>
 
   <!-- Polyfill package that brings netstandard2.0 to feature parity with the modern
@@ -52,7 +94,7 @@
        Com.H and Com.H.Data.Common so consumers referencing more than one of these
        packages don't hit conflicting transitive versions. -->
   <ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.0'">
-    <PackageReference Include="System.Text.Json" Version="10.0.10" />
+    <PackageReference Include="System.Text.Json" Version="11.0.0" />
   </ItemGroup>
 
   <ItemGroup>
